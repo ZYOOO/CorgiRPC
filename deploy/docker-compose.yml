@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.0
+    container_name: corgirpc-etcd
+    command:
+      - /usr/local/bin/etcd
+      - --name=s1
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://0.0.0.0:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://0.0.0.0:2380
+      - --initial-cluster=s1=http://0.0.0.0:2380
+      - --initial-cluster-token=tkn
+      - --initial-cluster-state=new
+    ports:
+      - "2379:2379"
+      - "2380:2380"
+    volumes:
+      - etcd-data:/etcd-data
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: corgirpc-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prom.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: corgirpc-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana-dashboard.json:/var/lib/grafana/dashboards/corgirpc.json
+
+  corgirpc-server-1:
+    build: 
+      context: ..
+      dockerfile: ./deploy/Dockerfile.server
+    container_name: corgirpc-server-1
+    environment:
+      - REGISTRY_ADDR=http://etcd:2379
+      - SERVER_ADDR=:8001
+      - METRICS_ADDR=:9001
+    ports:
+      - "8001:8001"
+      - "9001:9001"
+    depends_on:
+      - etcd
+
+  corgirpc-server-2:
+    build: 
+      context: ..
+      dockerfile: ./deploy/Dockerfile.server
+    container_name: corgirpc-server-2
+    environment:
+      - REGISTRY_ADDR=http://etcd:2379
+      - SERVER_ADDR=:8002
+      - METRICS_ADDR=:9002
+    ports:
+      - "8002:8002"
+      - "9002:9002"
+    depends_on:
+      - etcd
+
+  corgirpc-client:
+    build: 
+      context: ..
+      dockerfile: ./deploy/Dockerfile.client
+    container_name: corgirpc-client
+    environment:
+      - REGISTRY_ADDR=http://etcd:2379
+    depends_on:
+      - corgirpc-server-1
+      - corgirpc-server-2
+
+volumes:
+  etcd-data:
+  prometheus-data:
+  grafana-data:

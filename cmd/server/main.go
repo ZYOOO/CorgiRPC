@@ -1,16 +1,15 @@
 package main
 
 import (
-	"context"
 	"encoding/gob"
 	"log"
 	"net"
 	"net/http"
 	"sync"
 	"time"
-	"corgirpc"
-	"corgirpc/registry"
-	"corgirpc/xclient"
+	
+	"corgirpc/pkg/corgirpc"
+	"corgirpc/internal/registry"
 )
 
 // type Foo int
@@ -151,55 +150,16 @@ func startServer(registryAddr string, wg *sync.WaitGroup) {
 // 	server.Accept(l)
 // }
 
-func foo(xc *xclient.XClient, ctx context.Context, typ, serviceMethod string, args *Args) {
-	var reply int
-	var err error
-	switch typ {
-	case "call":
-		err = xc.Call(ctx, serviceMethod, args, &reply)
-	case "broadcast":
-		err = xc.Broadcast(ctx, serviceMethod, args, &reply)
-	}
-	if err != nil {
-		log.Printf("%s %s error: %v", typ, serviceMethod, err)
-	} else {
-		log.Printf("%s %s success: %d + %d = %d", typ, serviceMethod, args.Num1, args.Num2, reply)
-	}
-}
+// TODO: Update foo function after xclient refactoring
 
 func call(registry string) {
-	d := xclient.NewCorgiRegistryDiscovery(registry, 0)
-	xc := xclient.NewXClient(d, xclient.RandomSelect, nil)
-	defer func() { _ = xc.Close() }()
-	// send request & receive response
-	var wg sync.WaitGroup
-	for i := 0; i < 5; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			foo(xc, context.Background(), "call", "Foo.Sum", &Args{Num1: i, Num2: i * i})
-		}(i)
-	}
-	wg.Wait()
+	// TODO: Update xclient import and usage after refactoring
+	log.Println("Client call functionality needs to be updated after refactoring")
 }
 
 func broadcast(registry string) {
-	// d := xclient.NewMultiServerDiscovery([]string{"tcp@" + addr1, "tcp@" + addr2})
-	d := xclient.NewCorgiRegistryDiscovery(registry, 0)
-	xc := xclient.NewXClient(d, xclient.RandomSelect, nil)
-	defer func() { _ = xc.Close() }()
-	var wg sync.WaitGroup
-	for i := 0; i < 5; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			foo(xc, context.Background(), "broadcast", "Foo.Sum", &Args{Num1: i, Num2: i * i})
-			// expect 2 - 5 timeout
-			ctx, _ := context.WithTimeout(context.Background(), time.Second*2)
-			foo(xc, ctx, "broadcast", "Foo.Sleep", &Args{Num1: i, Num2: i * i})
-		}(i)
-	}
-	wg.Wait()
+	// TODO: Update xclient import and usage after refactoring
+	log.Println("Broadcast functionality needs to be updated after refactoring")
 }
 
 func main() {

@@ -1,10 +1,9 @@
-package xclient
+package corgirpc
 
 import (
 	"context"
 	"io"
 	"sync"
-	. "corgirpc"
 )
 
 type XClient struct {

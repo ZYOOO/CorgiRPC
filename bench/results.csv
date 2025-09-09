@@ -1,0 +1,7 @@
+# CorgiRPC Benchmark Results
+# This file will contain benchmark results in CSV format
+# Columns: timestamp, method, requests_per_second, avg_latency_ms, p95_latency_ms, p99_latency_ms, error_rate
+
+# Example data:
+# 2024-01-01T10:00:00Z,Test.Echo,1000,2.5,5.0,10.0,0.01
+# 2024-01-01T10:01:00Z,Test.Echo,1200,2.1,4.5,9.2,0.005

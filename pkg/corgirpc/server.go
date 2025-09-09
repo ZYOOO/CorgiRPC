@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"corgirpc/codec"
+	"corgirpc/internal/codec"
 )
 
 const MagicNumber = 0x3bef5c

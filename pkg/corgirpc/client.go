@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"corgirpc/codec"
+	"corgirpc/internal/codec"
 )
 
 // Call represents an active RPC.
