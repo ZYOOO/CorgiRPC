@@ -9,14 +9,14 @@ import (
 type XClient struct {
 	d       Discovery
 	mode    SelectMode
-	opt     *Option
+	opt     *ServerOption
 	mu      sync.Mutex
 	clients map[string]*Client
 }
 
 var _ io.Closer = (*XClient)(nil)
 
-func NewXClient(d Discovery, mode SelectMode, opt *Option) *XClient {
+func NewXClient(d Discovery, mode SelectMode, opt *ServerOption) *XClient {
 	return &XClient{
 		d:       d,
 		mode:    mode,

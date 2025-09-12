@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"corgirpc/internal/log"
 )
 
 // RetryPolicy 定义重试策略配置
@@ -322,4 +324,147 @@ func (r *RetryInterceptor) SetPolicy(policy *RetryPolicy) {
 	if policy != nil {
 		r.policy = policy
 	}
+}
+
+// 实现新的链接口方法
+func (r *RetryInterceptor) Type() InterceptorType {
+	return TypeRetry
+}
+
+func (r *RetryInterceptor) Priority() int {
+	return 400
+}
+
+func (r *RetryInterceptor) Name() string {
+	return "retry"
+}
+
+func (r *RetryInterceptor) ServerInterceptor() UnaryServerInterceptor {
+	return func(ctx context.Context, req interface{}, info *CallInfo, handler Invoker) (interface{}, error) {
+		// 检查是否为幂等方法，如果策略要求仅对幂等方法重试
+		if r.policy.OnlyIdempotent && !r.isIdempotentMethod(info.Method) {
+			return handler(ctx, req)
+		}
+
+		var lastErr error
+		for attempt := 0; attempt < r.policy.MaxAttempts; attempt++ {
+			// 如果不是第一次尝试，计算并执行退避延迟
+			if attempt > 0 {
+				delay := r.calculateBackoff(attempt)
+				select {
+				case <-ctx.Done():
+					// 上下文超时或取消，返回最后一个错误
+					if lastErr != nil {
+						return nil, lastErr
+					}
+					return nil, ctx.Err()
+				case <-time.After(delay):
+					// 继续重试
+				}
+			}
+
+			// 检查上下文是否仍然有效
+			if ctx.Err() != nil {
+				if lastErr != nil {
+					return nil, lastErr
+				}
+				return nil, ctx.Err()
+			}
+
+			// 执行RPC调用
+			resp, err := handler(ctx, req)
+			if err == nil {
+				// 调用成功，直接返回
+				return resp, nil
+			}
+
+			lastErr = err
+
+			// 检查是否为可重试错误
+			if !r.isRetryableError(err) {
+				// 不可重试的错误，直接返回
+				return resp, err
+			}
+
+			// 最后一次尝试，不继续重试
+			if attempt == r.policy.MaxAttempts-1 {
+				return resp, err
+			}
+		}
+
+		return nil, lastErr
+	}
+}
+
+func (r *RetryInterceptor) ClientInterceptor() UnaryClientInterceptor {
+	return func(ctx context.Context, req interface{}, info *CallInfo, invoker Invoker) (interface{}, error) {
+		// 检查是否为幂等方法，如果策略要求仅对幂等方法重试
+		if r.policy.OnlyIdempotent && !r.isIdempotentMethod(info.Method) {
+			return invoker(ctx, req)
+		}
+
+		var lastErr error
+		for attempt := 0; attempt < r.policy.MaxAttempts; attempt++ {
+			// 如果不是第一次尝试，计算并执行退避延迟
+			if attempt > 0 {
+				delay := r.calculateBackoff(attempt)
+				select {
+				case <-ctx.Done():
+					// 上下文超时或取消，返回最后一个错误
+					if lastErr != nil {
+						return nil, lastErr
+					}
+					return nil, ctx.Err()
+				case <-time.After(delay):
+					// 继续重试
+				}
+			}
+
+			// 检查上下文是否仍然有效
+			if ctx.Err() != nil {
+				if lastErr != nil {
+					return nil, lastErr
+				}
+				return nil, ctx.Err()
+			}
+
+			// 记录重试次数到上下文（用于日志记录）
+			if attempt > 0 {
+				ctx = log.SetRetries(ctx, attempt)
+			}
+
+			// 执行RPC调用
+			resp, err := invoker(ctx, req)
+			if err == nil {
+				// 调用成功，直接返回
+				return resp, nil
+			}
+
+			lastErr = err
+
+			// 检查是否为可重试错误
+			if !r.isRetryableError(err) {
+				// 不可重试的错误，直接返回
+				return resp, err
+			}
+
+			// 最后一次尝试，不继续重试
+			if attempt == r.policy.MaxAttempts-1 {
+				return resp, err
+			}
+		}
+
+		return nil, lastErr
+	}
+}
+
+// 工厂函数
+func NewServerRetryInterceptor(policy *RetryPolicy) UnaryServerInterceptor {
+	interceptor := NewRetryInterceptor(policy)
+	return interceptor.ServerInterceptor()
+}
+
+func NewClientRetryInterceptor(policy *RetryPolicy) UnaryClientInterceptor {
+	interceptor := NewRetryInterceptor(policy)
+	return interceptor.ClientInterceptor()
 }

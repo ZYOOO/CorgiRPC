@@ -1,63 +1,91 @@
+// Copyright 2024 CorgiRPC Authors. All rights reserved.
+// JSON序列化器实现
 package codec
 
 import (
-	"bufio"
 	"encoding/json"
-	"io"
-	"log"
+	"reflect"
 )
 
-// JsonCodec 使用 JSON 进行序列化/反序列化，实现 Codec 接口
-type JsonCodec struct {
-	conn io.ReadWriteCloser // 底层连接
-	buf  *bufio.Writer      // 带缓冲写
-	dec  *json.Decoder      // JSON 解码器
-	enc  *json.Encoder      // JSON 编码器
+// JSONSerializer JSON序列化器
+type JSONSerializer struct {
+	// 可以添加配置选项，如缩进、HTML转义等
 }
 
-var _ Codec = (*JsonCodec)(nil)
+// JSONSerializerFactory JSON序列化器工厂
+type JSONSerializerFactory struct{}
 
-// NewJsonCodec 构造函数
-func NewJsonCodec(conn io.ReadWriteCloser) Codec {
-	buf := bufio.NewWriter(conn)
-	return &JsonCodec{
-		conn: conn,
-		buf:  buf,
-		dec:  json.NewDecoder(conn),
-		enc:  json.NewEncoder(buf),
+// Create 创建JSON序列化器实例
+func (f *JSONSerializerFactory) Create() Serializer {
+	return &JSONSerializer{}
+}
+
+// Type 返回序列化器类型
+func (f *JSONSerializerFactory) Type() SerializerType {
+	return SerializerJSON
+}
+
+// Name 返回序列化器名称
+func (f *JSONSerializerFactory) Name() string {
+	return "json"
+}
+
+// Marshal 序列化对象为JSON字节数组
+func (j *JSONSerializer) Marshal(v interface{}) ([]byte, error) {
+	if v == nil {
+		return nil, ErrNilPointer
 	}
-}
-
-// ReadHeader 解码 header
-func (c *JsonCodec) ReadHeader(h *Header) error {
-	return c.dec.Decode(h)
-}
-
-// ReadBody 解码 body
-func (c *JsonCodec) ReadBody(body interface{}) error {
-	return c.dec.Decode(body)
-}
-
-// Write 编码并写入 header + body
-func (c *JsonCodec) Write(h *Header, body interface{}) (err error) {
-	defer func() {
-		_ = c.buf.Flush()
-		if err != nil {
-			_ = c.Close()
-		}
-	}()
-	if err = c.enc.Encode(h); err != nil {
-		log.Println("json error encoding header:", err)
-		return
+	
+	// 检查是否为空指针
+	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.Ptr && rv.IsNil() {
+		return nil, ErrNilPointer
 	}
-	if err = c.enc.Encode(body); err != nil {
-		log.Println("json error encoding body:", err)
-		return
+	
+	data, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
 	}
-	return
+	
+	return data, nil
 }
 
-// Close 关闭连接
-func (c *JsonCodec) Close() error {
-	return c.conn.Close()
+// Unmarshal 反序列化JSON字节数组为对象
+func (j *JSONSerializer) Unmarshal(data []byte, v interface{}) error {
+	if len(data) == 0 {
+		return ErrInvalidData
+	}
+	
+	if v == nil {
+		return ErrNilPointer
+	}
+	
+	// 检查目标是否为可设置的指针
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Ptr || rv.IsNil() {
+		return ErrNilPointer
+	}
+	
+	err := json.Unmarshal(data, v)
+	if err != nil {
+		return err
+	}
+	
+	return nil
+}
+
+// Name 返回序列化器名称
+func (j *JSONSerializer) Name() string {
+	return "json"
+}
+
+// Type 返回序列化器类型
+func (j *JSONSerializer) Type() SerializerType {
+	return SerializerJSON
+}
+
+// init 在包初始化时自动注册JSON序列化器
+func init() {
+	factory := &JSONSerializerFactory{}
+	RegisterSerializer(factory)
 }

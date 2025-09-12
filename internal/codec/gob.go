@@ -1,68 +1,99 @@
+// Copyright 2024 CorgiRPC Authors. All rights reserved.
+// Gob序列化器实现
 package codec
 
 import (
-	"bufio"        // 提供带缓冲的 I/O，减少系统调用次数
-	"encoding/gob" // Go 标准库的 gob 序列化编码器/解码器
-	"io"           // 提供 ReadWriteCloser 接口
-	"log"
+	"bytes"
+	"encoding/gob"
+	"reflect"
 )
 
-// GobCodec 实现了 Codec 接口，负责使用 gob 进行序列化与反序列化
-type GobCodec struct {
-	conn io.ReadWriteCloser // 底层网络连接（既可读也可写）
-	buf  *bufio.Writer      // 带缓冲的写入器，减少频繁写系统调用
-	dec  *gob.Decoder       // gob 解码器，用于反序列化数据
-	enc  *gob.Encoder       // gob 编码器，用于序列化数据
+// GobSerializer Gob序列化器
+// Gob是Go语言特有的序列化格式，性能较好但只能在Go程序间使用
+type GobSerializer struct {
+	// Gob序列化器通常不需要额外配置
 }
 
-// 编译期断言：确保 GobCodec 实现了 Codec 接口
-var _ Codec = (*GobCodec)(nil)
+// GobSerializerFactory Gob序列化器工厂
+type GobSerializerFactory struct{}
 
-// NewGobCodec 构造函数：基于连接创建 GobCodec 实例
-func NewGobCodec(conn io.ReadWriteCloser) Codec {
-	buf := bufio.NewWriter(conn)
-	return &GobCodec{
-		conn: conn,
-		buf:  buf,
-		dec:  gob.NewDecoder(conn),
-		enc:  gob.NewEncoder(buf),
+// Create 创建Gob序列化器实例
+func (f *GobSerializerFactory) Create() Serializer {
+	return &GobSerializer{}
+}
+
+// Type 返回序列化器类型
+func (f *GobSerializerFactory) Type() SerializerType {
+	return SerializerGob
+}
+
+// Name 返回序列化器名称
+func (f *GobSerializerFactory) Name() string {
+	return "gob"
+}
+
+// Marshal 序列化对象为Gob字节数组
+func (g *GobSerializer) Marshal(v interface{}) ([]byte, error) {
+	if v == nil {
+		return nil, ErrNilPointer
 	}
-}
-
-// ReadHeader 解码请求/响应头部
-func (c *GobCodec) ReadHeader(h *Header) error {
-	return c.dec.Decode(h)
-}
-
-// ReadBody 解码请求/响应体
-func (c *GobCodec) ReadBody(body interface{}) error {
-	return c.dec.Decode(body)
-}
-
-// Write 编码并写入请求/响应（包括 header 和 body）
-func (c *GobCodec) Write(h *Header, body interface{}) (err error) {
-	defer func() {
-		// 无论成功与否，最后都要 flush 缓冲
-		_ = c.buf.Flush()
-		// 如果出错，关闭连接，避免脏数据继续传输
-		if err != nil {
-			_ = c.Close()
-		}
-	}()
-	// 先写 header
-	if err = c.enc.Encode(h); err != nil {
-		log.Println("gob error encoding header:", err)
-		return
+	
+	// 检查是否为空指针
+	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.Ptr && rv.IsNil() {
+		return nil, ErrNilPointer
 	}
-	// 再写 body
-	if err = c.enc.Encode(body); err != nil {
-		log.Println("gob error encoding body:", err)
-		return
+	
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	
+	err := enc.Encode(v)
+	if err != nil {
+		return nil, err
 	}
-	return
+	
+	return buf.Bytes(), nil
 }
 
-// Close 关闭底层连接
-func (c *GobCodec) Close() error {
-	return c.conn.Close()
+// Unmarshal 反序列化Gob字节数组为对象
+func (g *GobSerializer) Unmarshal(data []byte, v interface{}) error {
+	if len(data) == 0 {
+		return ErrInvalidData
+	}
+	
+	if v == nil {
+		return ErrNilPointer
+	}
+	
+	// 检查目标是否为可设置的指针
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Ptr || rv.IsNil() {
+		return ErrNilPointer
+	}
+	
+	buf := bytes.NewBuffer(data)
+	dec := gob.NewDecoder(buf)
+	
+	err := dec.Decode(v)
+	if err != nil {
+		return err
+	}
+	
+	return nil
+}
+
+// Name 返回序列化器名称
+func (g *GobSerializer) Name() string {
+	return "gob"
+}
+
+// Type 返回序列化器类型
+func (g *GobSerializer) Type() SerializerType {
+	return SerializerGob
+}
+
+// init 在包初始化时自动注册Gob序列化器
+func init() {
+	factory := &GobSerializerFactory{}
+	RegisterSerializer(factory)
 }

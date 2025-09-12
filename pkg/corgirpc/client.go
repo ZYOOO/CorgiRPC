@@ -17,8 +17,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"corgirpc/internal/codec"
-	"corgirpc/internal/interceptor"
 )
 
 // Call represents an active RPC.
@@ -40,12 +38,11 @@ func (call *Call) done() {
 // with a single Client, and a Client may be used by
 // multiple goroutines simultaneously.
 type Client struct {
-	cc             codec.Codec
-	opt            *Option
+	cc             Codec
+	opt            *ServerOption
 	clientOpt      *ClientOptions  // 客户端选项配置
-	retryInterceptor *interceptor.RetryInterceptor // 重试拦截器
 	sending        sync.Mutex      // protect following
-	header         codec.Header
+	header         Header
 	mu             sync.Mutex      // protect following
 	seq            uint64
 	pending        map[uint64]*Call
@@ -140,7 +137,7 @@ func (client *Client) send(call *Call) {
 func (client *Client) receive() {
 	var err error
 	for err == nil {
-		var h codec.Header
+		var h Header
 		if err = client.cc.ReadHeader(&h); err != nil {
 			break
 		}
@@ -187,26 +184,15 @@ func (client *Client) Go(serviceMethod string, args, reply interface{}, done cha
 // Call invokes the named function, waits for it to complete,
 // and returns its error status.
 func (client *Client) Call(ctx context.Context, serviceMethod string, args, reply interface{}) error {
-	// 如果启用了重试且重试拦截器可用，使用重试逻辑
-	if client.clientOpt != nil && client.clientOpt.EnableRetry && client.retryInterceptor != nil {
-		// 如果强制重试或者有重试token，则允许非幂等方法重试
-		if client.clientOpt.ForceRetry || client.clientOpt.RetryToken != "" {
-			// 临时修改重试策略以允许非幂等方法重试
-			originalPolicy := client.retryInterceptor.GetPolicy()
-			if originalPolicy.OnlyIdempotent {
-				tempPolicy := *originalPolicy
-				tempPolicy.OnlyIdempotent = false
-				client.retryInterceptor.SetPolicy(&tempPolicy)
-				defer client.retryInterceptor.SetPolicy(originalPolicy)
-			}
-		}
-		
-		// 使用重试拦截器执行调用
-		return client.retryInterceptor.InterceptCall(ctx, serviceMethod, args, reply, client.callWithoutRetry)
-	}
+	call := client.Go(serviceMethod, args, reply, make(chan *Call, 1))
 	
-	// 不使用重试，直接调用
-	return client.callWithoutRetry(ctx, serviceMethod, args, reply)
+	select {
+	case <-ctx.Done():
+		client.removeCall(call.Seq)
+		return ctx.Err()
+	case call := <-call.Done:
+		return call.Error
+	}
 }
 
 // callWithoutRetry 执行不带重试的RPC调用
@@ -221,34 +207,31 @@ func (client *Client) callWithoutRetry(ctx context.Context, serviceMethod string
 	}
 }
 
-func parseOptions(opts ...*Option) (*Option, error) {
+func parseOptions(opts ...*ServerOption) (*ServerOption, error) {
 	// if opts is nil or pass nil as parameter
 	if len(opts) == 0 || opts[0] == nil {
-		return DefaultOption, nil
+		return DefaultServerOption, nil
 	}
 	if len(opts) != 1 {
 		return nil, errors.New("number of options is more than 1")
 	}
 	opt := opts[0]
-	opt.MagicNumber = DefaultOption.MagicNumber
+	opt.MagicNumber = DefaultServerOption.MagicNumber
 	if opt.CodecType == "" {
-		opt.CodecType = DefaultOption.CodecType
+		opt.CodecType = DefaultServerOption.CodecType
 	}
 	return opt, nil
 }
 
-func NewClient(conn net.Conn, opt *Option) (client *Client, err error) {
+func NewClient(conn net.Conn, opt *ServerOption) (client *Client, err error) {
 	return NewClientWithOptions(conn, opt, nil)
 }
 
 // NewClientWithOptions 创建带有客户端选项的新客户端
-func NewClientWithOptions(conn net.Conn, opt *Option, clientOpt *ClientOptions) (client *Client, err error) {
-	f := codec.NewCodecFuncMap[opt.CodecType]
-	if f == nil {
-		err = fmt.Errorf("invalid codec type %s", opt.CodecType)
-		log.Println("rpc client: codec error:", err)
-		return
-	}
+func NewClientWithOptions(conn net.Conn, opt *ServerOption, clientOpt *ClientOptions) (client *Client, err error) {
+	// TODO: Implement codec factory
+	log.Printf("rpc client: using codec type %s", opt.CodecType)
+	
 	// send options with server
 	if err = json.NewEncoder(conn).Encode(opt); err != nil {
 		log.Println("rpc client: options error: ", err)
@@ -260,26 +243,22 @@ func NewClientWithOptions(conn net.Conn, opt *Option, clientOpt *ClientOptions) 
 		clientOpt = DefaultClientOptions()
 	}
 	
-	return newClientCodecWithOptions(f(conn), opt, clientOpt), nil
+	// TODO: Implement codec creation
+	return nil, fmt.Errorf("codec implementation pending")
 }
 
-func newClientCodec(cc codec.Codec, opt *Option) *Client {
+func newClientCodec(cc Codec, opt *ServerOption) *Client {
 	return newClientCodecWithOptions(cc, opt, DefaultClientOptions())
 }
 
 // newClientCodecWithOptions 使用编解码器和选项创建客户端
-func newClientCodecWithOptions(cc codec.Codec, opt *Option, clientOpt *ClientOptions) *Client {
+func newClientCodecWithOptions(cc Codec, opt *ServerOption, clientOpt *ClientOptions) *Client {
 	client := &Client{
 		seq:       1, // seq starts with 1, 0 means invalid call
 		cc:        cc,
 		opt:       opt,
 		clientOpt: clientOpt,
 		pending:   make(map[uint64]*Call),
-	}
-	
-	// 如果启用重试，初始化重试拦截器
-	if clientOpt.EnableRetry && clientOpt.RetryPolicy != nil {
-		client.retryInterceptor = interceptor.NewRetryInterceptor(clientOpt.RetryPolicy)
 	}
 	
 	go client.receive()
@@ -291,10 +270,10 @@ type clientResult struct {
 	err    error
 }
 
-type newClientFunc func(conn net.Conn, opt *Option) (client *Client, err error)
-type newClientWithOptionsFunc func(conn net.Conn, opt *Option, clientOpt *ClientOptions) (client *Client, err error)
+type newClientFunc func(conn net.Conn, opt *ServerOption) (client *Client, err error)
+type newClientWithOptionsFunc func(conn net.Conn, opt *ServerOption, clientOpt *ClientOptions) (client *Client, err error)
 
-func dialTimeout(f newClientFunc, network, address string, opts ...*Option) (client *Client, err error) {
+func dialTimeout(f newClientFunc, network, address string, opts ...*ServerOption) (client *Client, err error) {
 	opt, err := parseOptions(opts...)
 	if err != nil {
 		return nil, err
@@ -327,17 +306,17 @@ func dialTimeout(f newClientFunc, network, address string, opts ...*Option) (cli
 }
 
 // Dial connects to an RPC server at the specified network address
-func Dial(network, address string, opts ...*Option) (*Client, error) {
+func Dial(network, address string, opts ...*ServerOption) (*Client, error) {
 	return dialTimeout(NewClient, network, address, opts...)
 }
 
 // DialWithClientOptions 使用客户端选项连接RPC服务器
-func DialWithClientOptions(network, address string, clientOpt *ClientOptions, opts ...*Option) (*Client, error) {
+func DialWithClientOptions(network, address string, clientOpt *ClientOptions, opts ...*ServerOption) (*Client, error) {
 	return dialTimeoutWithClientOptions(NewClientWithOptions, network, address, clientOpt, opts...)
 }
 
 // dialTimeoutWithClientOptions 带客户端选项的超时连接
-func dialTimeoutWithClientOptions(f newClientWithOptionsFunc, network, address string, clientOpt *ClientOptions, opts ...*Option) (client *Client, err error) {
+func dialTimeoutWithClientOptions(f newClientWithOptionsFunc, network, address string, clientOpt *ClientOptions, opts ...*ServerOption) (client *Client, err error) {
 	opt, err := parseOptions(opts...)
 	if err != nil {
 		return nil, err
@@ -380,7 +359,7 @@ func dialTimeoutWithClientOptions(f newClientWithOptionsFunc, network, address s
 	}
 }
 
-func NewHTTPClient(conn net.Conn, opt *Option) (*Client, error) {
+func NewHTTPClient(conn net.Conn, opt *ServerOption) (*Client, error) {
 	// send HTTP CONNECT request
 	_, _ = io.WriteString(conn, fmt.Sprintf("CONNECT %s HTTP/1.0\n\n", defaultRPCPath))
 
@@ -395,7 +374,7 @@ func NewHTTPClient(conn net.Conn, opt *Option) (*Client, error) {
 	return nil, err
 }
 
-func DialHTTP(network, address string, opts ...*Option) (*Client, error) {
+func DialHTTP(network, address string, opts ...*ServerOption) (*Client, error) {
 	return dialTimeout(NewHTTPClient, network, address, opts...)
 }
 
@@ -403,7 +382,7 @@ func DialHTTP(network, address string, opts ...*Option) (*Client, error) {
 // according the first parameter rpcAddr.
 // rpcAddr is a general format (protocol@addr) to represent a rpc server
 // eg, http@10.0.0.1:7001, tcp@10.0.0.1:9999, unix@/tmp/geerpc.sock
-func XDial(rpcAddr string, opts ...*Option) (*Client, error) {
+func XDial(rpcAddr string, opts ...*ServerOption) (*Client, error) {
 	parts := strings.Split(rpcAddr, "@")
 	if len(parts) != 2 {
 		return nil, fmt.Errorf("rpc client err: wrong format '%s', expect protocol@addr", rpcAddr)

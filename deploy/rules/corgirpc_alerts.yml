@@ -1,0 +1,128 @@
+groups:
+  - name: corgirpc_alerts
+    rules:
+      # 高错误率告警
+      - alert: CorgiRPC_HighErrorRate
+        expr: |
+          (
+            sum(rate(corgirpc_rpc_requests_total{code!="success"}[5m])) by (instance) /
+            sum(rate(corgirpc_rpc_requests_total[5m])) by (instance)
+          ) * 100 > 5
+        for: 2m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC high error rate detected"
+          description: "Instance {{ $labels.instance }} has error rate of {{ $value }}% for more than 2 minutes"
+
+      # 高延迟告警
+      - alert: CorgiRPC_HighLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(corgirpc_rpc_latency_seconds_bucket[5m])) by (le, instance)) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC high latency detected"
+          description: "Instance {{ $labels.instance }} has P95 latency {{ $value }}s for more than 5 minutes"
+
+      # 服务不可用告警
+      - alert: CorgiRPC_ServiceDown
+        expr: |
+          up{job="corgirpc-metrics"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC service is down"
+          description: "CorgiRPC instance {{ $labels.instance }} has been down for more than 1 minute"
+
+      # QPS异常下降告警
+      - alert: CorgiRPC_LowQPS
+        expr: |
+          sum(rate(corgirpc_rpc_requests_total[5m])) by (instance) < 10
+        for: 10m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC low QPS detected"
+          description: "Instance {{ $labels.instance }} QPS {{ $value }} is unusually low for more than 10 minutes"
+
+      # 熔断器开启告警
+      - alert: CorgiRPC_CircuitBreakerOpen
+        expr: |
+          corgirpc_breaker_state == 2
+        for: 1m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC circuit breaker is open"
+          description: "Circuit breaker for {{ $labels.service }}-{{ $labels.peer }} is open"
+
+      # 连接池连接数过高告警
+      - alert: CorgiRPC_HighConnectionCount
+        expr: |
+          sum(corgirpc_connection_pool_active) by (address) > 100
+        for: 5m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC high connection count"
+          description: "Connection pool for {{ $labels.address }} has {{ $value }} active connections"
+
+      # 重试率过高告警
+      - alert: CorgiRPC_HighRetryRate
+        expr: |
+          (
+            sum(rate(corgirpc_rpc_retries_total[5m])) by (instance) /
+            sum(rate(corgirpc_rpc_requests_total[5m])) by (instance)
+          ) * 100 > 10
+        for: 3m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC high retry rate"
+          description: "Instance {{ $labels.instance }} has retry rate {{ $value }}% for more than 3 minutes"
+
+      # 进行中请求数过高告警
+      - alert: CorgiRPC_HighInflightRequests
+        expr: |
+          sum(corgirpc_rpc_inflight) by (instance) > 1000
+        for: 2m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC high inflight requests"
+          description: "Instance {{ $labels.instance }} has {{ $value }} inflight requests for more than 2 minutes"
+
+      # 内存使用率过高告警
+      - alert: CorgiRPC_HighMemoryUsage
+        expr: |
+          (go_memstats_alloc_bytes / go_memstats_sys_bytes) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC high memory usage"
+          description: "Instance {{ $labels.instance }} memory usage is {{ $value }}% for more than 5 minutes"
+
+      # Goroutine数量过高告警
+      - alert: CorgiRPC_HighGoroutineCount
+        expr: |
+          go_goroutines > 10000
+        for: 5m
+        labels:
+          severity: warning
+          service: corgirpc
+        annotations:
+          summary: "CorgiRPC high goroutine count"
+          description: "Instance {{ $labels.instance }} has {{ $value }} goroutines for more than 5 minutes"
