@@ -9,7 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"corgirpc/internal/transport"
+	"github.com/ZYOOO/CorgiRPC/internal/transport"
 )
 
 var (

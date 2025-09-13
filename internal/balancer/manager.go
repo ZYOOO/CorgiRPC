@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"corgirpc/internal/observability"
+	"github.com/ZYOOO/CorgiRPC/internal/observability"
 )
 
 // LoadBalancerType 负载均衡策略类型

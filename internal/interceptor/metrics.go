@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"corgirpc/internal/log"
-	"corgirpc/internal/observability"
+	"github.com/ZYOOO/CorgiRPC/internal/log"
+	"github.com/ZYOOO/CorgiRPC/internal/observability"
 )
 
 type MetricsConfig struct {

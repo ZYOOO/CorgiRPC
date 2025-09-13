@@ -38,7 +38,7 @@ func (call *Call) done() {
 // with a single Client, and a Client may be used by
 // multiple goroutines simultaneously.
 type Client struct {
-	cc             Codec
+	cc             ServerCodec
 	opt            *ServerOption
 	clientOpt      *ClientOptions  // 客户端选项配置
 	sending        sync.Mutex      // protect following
@@ -247,12 +247,12 @@ func NewClientWithOptions(conn net.Conn, opt *ServerOption, clientOpt *ClientOpt
 	return nil, fmt.Errorf("codec implementation pending")
 }
 
-func newClientCodec(cc Codec, opt *ServerOption) *Client {
+func newClientCodec(cc ServerCodec, opt *ServerOption) *Client {
 	return newClientCodecWithOptions(cc, opt, DefaultClientOptions())
 }
 
 // newClientCodecWithOptions 使用编解码器和选项创建客户端
-func newClientCodecWithOptions(cc Codec, opt *ServerOption, clientOpt *ClientOptions) *Client {
+func newClientCodecWithOptions(cc ServerCodec, opt *ServerOption, clientOpt *ClientOptions) *Client {
 	client := &Client{
 		seq:       1, // seq starts with 1, 0 means invalid call
 		cc:        cc,

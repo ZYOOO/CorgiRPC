@@ -6,7 +6,7 @@ import (
 	stdlog "log"
 	"time"
 
-	"corgirpc/internal/log"
+	"github.com/ZYOOO/CorgiRPC/internal/log"
 )
 
 type LoggingConfig struct {

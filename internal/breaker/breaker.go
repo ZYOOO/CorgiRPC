@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"corgirpc/internal/observability"
+	"github.com/ZYOOO/CorgiRPC/internal/observability"
 )
 
 // State 熔断器状态

@@ -86,7 +86,7 @@ func DefaultTLSConfig() *TLSConfig {
 		MaxVersion:         tls.VersionTLS13,
 		ClientAuth:         tls.NoClientCert,
 		InsecureSkipVerify: false,
-		NextProtos:         []string{"corgirpc/1.0", "h2", "http/1.1"},
+		NextProtos:         []string{"github.com/ZYOOO/CorgiRPC/1.0", "h2", "http/1.1"},
 		CipherSuites: []uint16{
 			tls.TLS_AES_256_GCM_SHA384,
 			tls.TLS_AES_128_GCM_SHA256,

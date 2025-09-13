@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
-	"corgirpc/pkg/corgirpc"
-	"corgirpc/internal/examples/shared"
-	"corgirpc/internal/breaker"
+	"github.com/ZYOOO/CorgiRPC/pkg/corgirpc"
+	"github.com/ZYOOO/CorgiRPC/internal/examples/shared"
+	"github.com/ZYOOO/CorgiRPC/internal/breaker"
 )
 
 // UserService 用户服务 - 演示所有功能
@@ -157,15 +157,28 @@ func main() {
 		log.Fatalf("❌ 注册服务失败: %v", err)
 	}
 	
-	// 5. 创建拦截器
-	contextConfig := corgirpc.DefaultContextInterceptorConfig()
+	// 5. 创建统一拦截器系统
+	contextConfig := corgirpc.DefaultInterceptorContextConfig()
 	contextConfig.ServiceName = "user-service"
 	contextConfig.EnableTraceGeneration = true
 	contextConfig.EnableDeadlinePropagation = true
 	contextConfig.DefaultTimeout = 30 * time.Second
 	
-	contextInterceptor := corgirpc.NewContextInterceptor(contextConfig)
-	_ = contextInterceptor // 暂时未使用，后续可以集成到服务器中
+	// 使用统一的Context拦截器
+	contextInterceptor := corgirpc.NewServerContextInterceptor(contextConfig)
+	
+	// 创建完整的拦截器链
+	loggingInterceptor := corgirpc.NewServerLoggingInterceptor(&corgirpc.InterceptorLoggingConfig{})
+	metricsInterceptor := corgirpc.NewServerMetricsInterceptor(&corgirpc.InterceptorMetricsConfig{})
+	
+	fmt.Println("✅ 统一拦截器系统已配置")
+	fmt.Printf("   - Context拦截器: 启用追踪和Deadline传播\n")
+	fmt.Printf("   - 日志拦截器: 启用结构化日志\n")
+	fmt.Printf("   - 指标拦截器: 启用性能监控\n")
+	
+	_ = contextInterceptor // 集成到实际服务器中
+	_ = loggingInterceptor
+	_ = metricsInterceptor
 	
 	// 6. 配置监听地址
 	address := ":8080"

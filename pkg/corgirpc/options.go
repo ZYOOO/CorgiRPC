@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 	
-	"corgirpc/internal/transport"
+	"github.com/ZYOOO/CorgiRPC/internal/transport"
 )
 
 // SerializerType 序列化器类型
@@ -25,16 +25,16 @@ const (
 	SerializerMsgpack SerializerType = "msgpack"
 )
 
-// CompressorType 压缩器类型
-type CompressorType string
+// CompressionAlgorithm 压缩算法类型
+type CompressionAlgorithm string
 
 const (
-	// CompressorNone 无压缩
-	CompressorNone CompressorType = "none"
-	// CompressorGzip Gzip压缩
-	CompressorGzip CompressorType = "gzip"
-	// CompressorSnappy Snappy压缩
-	CompressorSnappy CompressorType = "snappy"
+	// CompressionNone 无压缩
+	CompressionNone CompressionAlgorithm = "none"
+	// CompressionGzip Gzip压缩
+	CompressionGzip CompressionAlgorithm = "gzip"
+	// CompressionSnappy Snappy压缩
+	CompressionSnappy CompressionAlgorithm = "snappy"
 )
 
 // Options CorgiRPC配置选项
@@ -47,7 +47,7 @@ type Options struct {
 	Serializer SerializerType `json:"serializer"`   // 序列化器类型
 	
 	// 压缩配置
-	Compressor             CompressorType `json:"compressor"`               // 压缩器类型
+	Compressor             CompressionAlgorithm `json:"compressor"`               // 压缩器类型
 	CompressionThreshold   int            `json:"compression_threshold"`    // 压缩阈值，小于此大小不压缩
 	EnableCompression      bool           `json:"enable_compression"`       // 是否启用压缩
 	
@@ -90,7 +90,7 @@ func DefaultOptions() *Options {
 		Network:                "tcp",
 		Address:                ":8080",
 		Serializer:             SerializerJSON,
-		Compressor:             CompressorNone,
+		Compressor:             CompressionNone,
 		CompressionThreshold:   1024,  // 1KB
 		EnableCompression:      true,
 		MaxConnections:         1000,
@@ -133,7 +133,7 @@ func WithSerializer(serializer SerializerType) Option {
 }
 
 // WithCompressor 设置压缩器
-func WithCompressor(compressor CompressorType) Option {
+func WithCompressor(compressor CompressionAlgorithm) Option {
 	return func(o *Options) {
 		o.Compressor = compressor
 	}
@@ -428,7 +428,7 @@ type CapabilityInfo struct {
 	Serializers []SerializerType `json:"serializers"`
 	
 	// 支持的压缩器
-	Compressors []CompressorType `json:"compressors"`
+	Compressors []CompressionAlgorithm `json:"compressors"`
 	
 	// 最大消息大小
 	MaxMessageSize int64 `json:"max_message_size"`
@@ -449,10 +449,10 @@ func DefaultCapabilityInfo() *CapabilityInfo {
 			SerializerProtobuf,
 			SerializerMsgpack,
 		},
-		Compressors: []CompressorType{
-			CompressorNone,
-			CompressorGzip,
-			CompressorSnappy,
+		Compressors: []CompressionAlgorithm{
+			CompressionNone,
+			CompressionGzip,
+			CompressionSnappy,
 		},
 		MaxMessageSize:  64 * 1024 * 1024, // 64MB
 		ProtocolVersion: "1.0",
@@ -471,7 +471,7 @@ func (c *CapabilityInfo) IsSerializerSupported(serializer SerializerType) bool {
 }
 
 // IsCompressorSupported 检查是否支持指定压缩器
-func (c *CapabilityInfo) IsCompressorSupported(compressor CompressorType) bool {
+func (c *CapabilityInfo) IsCompressorSupported(compressor CompressionAlgorithm) bool {
 	for _, comp := range c.Compressors {
 		if comp == compressor {
 			return true

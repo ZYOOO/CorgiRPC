@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"sync"
 	
-	"corgirpc/internal/codec"
-	"corgirpc/internal/compress"
+	"github.com/ZYOOO/CorgiRPC/internal/codec"
+	"github.com/ZYOOO/CorgiRPC/internal/compress"
 )
 
 // Implementation SPI实现接口

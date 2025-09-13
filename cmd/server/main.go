@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 	
-	"corgirpc/pkg/corgirpc"
-	"corgirpc/internal/registry"
+	"github.com/ZYOOO/CorgiRPC/pkg/corgirpc"
+	"github.com/ZYOOO/CorgiRPC/internal/registry"
 )
 
 // type Foo int

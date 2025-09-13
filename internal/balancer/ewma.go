@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"corgirpc/internal/observability"
+	"github.com/ZYOOO/CorgiRPC/internal/observability"
 )
 
 // EWMAConfig EWMA负载均衡器配置

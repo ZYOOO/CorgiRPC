@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 	
-	"corgirpc/internal/ratelimit"
+	"github.com/ZYOOO/CorgiRPC/internal/ratelimit"
 )
 
 // DegradedResponse 降级响应结构体

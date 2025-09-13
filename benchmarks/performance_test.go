@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"corgirpc/internal/connpool"
-	"corgirpc/internal/transport"
+	"github.com/ZYOOO/CorgiRPC/internal/connpool"
+	"github.com/ZYOOO/CorgiRPC/internal/transport"
 )
 
 // BenchmarkConfig 基准测试配置

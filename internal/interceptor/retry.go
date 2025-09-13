@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"corgirpc/internal/log"
+	"github.com/ZYOOO/CorgiRPC/internal/log"
 )
 
 // RetryPolicy 定义重试策略配置

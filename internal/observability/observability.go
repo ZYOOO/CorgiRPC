@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"corgirpc/internal/log"
-	"corgirpc/internal/metrics"
+	"github.com/ZYOOO/CorgiRPC/internal/log"
+	"github.com/ZYOOO/CorgiRPC/internal/metrics"
 )
 
 // Config 可观测性总配置

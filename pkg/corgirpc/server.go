@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 	
-	"corgirpc/internal/server"
+	"github.com/ZYOOO/CorgiRPC/internal/server"
 )
 
-// Codec defines the interface for encoding/decoding
-type Codec interface {
+// ServerCodec defines the interface for encoding/decoding
+type ServerCodec interface {
 	Close() error
 	ReadHeader(interface{}) error
 	ReadBody(interface{}) error
@@ -142,7 +142,7 @@ func (server *Server) ServeConn(conn io.ReadWriteCloser) {
 // invalidRequest is a placeholder for response argv when error occurs
 var invalidRequest = struct{}{}
 
-func (server *Server) serveCodec(cc Codec, opt *ServerOption) {
+func (server *Server) serveCodec(cc ServerCodec, opt *ServerOption) {
 	sending := new(sync.Mutex) // make sure to send a complete response
 	wg := new(sync.WaitGroup)  // wait until all request are handled
 	for {
@@ -170,7 +170,7 @@ type request struct {
 	svc          *service
 }
 
-func (server *Server) readRequestHeader(cc Codec) (*Header, error) {
+func (server *Server) readRequestHeader(cc ServerCodec) (*Header, error) {
 	var h Header
 	if err := cc.ReadHeader(&h); err != nil {
 		if err != io.EOF && err != io.ErrUnexpectedEOF {
@@ -201,7 +201,7 @@ func (server *Server) findService(serviceMethod string) (svc *service, mtype *me
 	return
 }
 
-func (server *Server) readRequest(cc Codec) (*request, error) {
+func (server *Server) readRequest(cc ServerCodec) (*request, error) {
 	h, err := server.readRequestHeader(cc)
 	if err != nil {
 		return nil, err
@@ -226,7 +226,7 @@ func (server *Server) readRequest(cc Codec) (*request, error) {
 	return req, nil
 }
 
-func (server *Server) sendResponse(cc Codec, h *Header, body interface{}, sending *sync.Mutex) {
+func (server *Server) sendResponse(cc ServerCodec, h *Header, body interface{}, sending *sync.Mutex) {
 	sending.Lock()
 	defer sending.Unlock()
 	if err := cc.Write(h, body); err != nil {
@@ -234,7 +234,7 @@ func (server *Server) sendResponse(cc Codec, h *Header, body interface{}, sendin
 	}
 }
 
-func (server *Server) handleRequest(cc Codec, req *request, sending *sync.Mutex, wg *sync.WaitGroup, timeout time.Duration) {
+func (server *Server) handleRequest(cc ServerCodec, req *request, sending *sync.Mutex, wg *sync.WaitGroup, timeout time.Duration) {
 	defer wg.Done() // 请求处理完后，减少等待计数
 	
 	// 通知优雅关闭管理器有新请求开始

@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"corgirpc/internal/observability"
+	"github.com/ZYOOO/CorgiRPC/internal/observability"
 )
 
 // GracefulShutdownConfig 优雅关闭配置

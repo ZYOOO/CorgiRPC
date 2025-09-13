@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"corgirpc/internal/transport"
+	"github.com/ZYOOO/CorgiRPC/internal/transport"
 )
 
 // MockDialer 模拟连接器

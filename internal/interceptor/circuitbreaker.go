@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"corgirpc/internal/breaker"
+	"github.com/ZYOOO/CorgiRPC/internal/breaker"
 )
 
 // CircuitBreakerConfig 熔断器拦截器配置
